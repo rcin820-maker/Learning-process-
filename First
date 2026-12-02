@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinguaVault｜AI 語言學習 × Anki × Obsidian 工作台</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-hover: #273549;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-hover: #0284c7;
+      --accent: #a855f7;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    
+    /* Header & Tabs */
+    header {
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .brand { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; color: var(--primary); }
+    .tabs { display: flex; gap: 6px; background: var(--bg); padding: 4px; border-radius: 8px; }
+    .tab-btn {
+      background: transparent; border: none; color: var(--muted); padding: 6px 12px;
+      border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; transition: 0.2s;
+    }
+    .tab-btn.active { background: var(--primary); color: #0f172a; }
+    .header-actions { display: flex; gap: 8px; align-items: center; }
+
+    /* Buttons & Inputs */
+    button {
+      background: var(--panel-hover); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 6px; font-size: 13px; cursor: pointer; transition: 0.15s;
+    }
+    button:hover { border-color: var(--primary); }
+    button.primary { background: var(--primary); color: #0f172a; border: none; font-weight: 600; }
+    button.primary:hover { background: var(--primary-hover); color: #fff; }
+    button.purple { background: var(--accent); color: #fff; border: none; font-weight: 600; }
+    input, textarea, select {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 8px 10px; font-size: 14px; outline: none;
+    }
+    input:focus, textarea:focus { border-color: var(--primary); }
+
+    /* Main Layout */
+    main { flex: 1; overflow: hidden; display: flex; position: relative; }
+    .view { display: none; width: 100%; height: 100%; overflow-y: auto; padding: 16px; gap: 16px; }
+    .view.active { display: flex; }
+
+    /* Split Columns */
+    .col-left { flex: 1.3; display: flex; flex-direction: column; gap: 12px; min-width: 280px; }
+    .col-right { flex: 1; display: flex; flex-direction: column; gap: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; overflow-y: auto; }
+    @media (max-width: 768px) {
+      .view.active { flex-direction: column; overflow-y: auto; }
+      .col-left, .col-right { flex: none; height: auto; }
+    }
+
+    /* Reader */
+    .reader-box {
+      flex: 1; background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; font-size: 16px; line-height: 1.8; overflow-y: auto; white-space: pre-wrap; user-select: text;
+    }
+    .card-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; background: rgba(56,189,248,0.15); color: var(--primary); }
+
+    /* Chat Coach */
+    .chat-history { flex: 1; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .msg { max-width: 85%; padding: 10px 14px; border-radius: 10px; font-size: 14px; line-height: 1.6; }
+    .msg.user { align-self: flex-end; background: var(--primary); color: #0f172a; font-weight: 500; }
+    .msg.ai { align-self: flex-start; background: var(--bg); border: 1px solid var(--border); }
+    .feedback-box { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 13px; color: #cbd5e1; }
+
+    /* Anki Flashcards */
+    .anki-container { max-width: 760px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 14px; }
+    .flashcard {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      min-height: 240px; padding: 24px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 12px;
+    }
+    .flashcard h2 { font-size: 28px; color: var(--primary); }
+    .anki-controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .btn-again { background: rgba(239,68,68,0.2); border-color: var(--danger); color: #fca5a5; }
+    .btn-hard { background: rgba(245,158,11,0.2); border-color: var(--warning); color: #fcd34d; }
+    .btn-good { background: rgba(56,189,248,0.2); border-color: var(--primary); color: #7dd3fc; }
+    .btn-easy { background: rgba(34,197,94,0.2); border-color: var(--success); color: #86efac; }
+
+    /* Deck Table */
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+      justify-content: center; align-items: center; z-index: 50; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      width: 100%; max-width: 520px; padding: 20px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">⚡ LinguaVault</div>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('reader', this)">📖 閱讀查字</button>
+    <button class="tab-btn" onclick="switchTab('coach', this)">💬 AI 教練</button>
+    <button class="tab-btn" onclick="switchTab('anki', this)">🧠 Anki 記憶 (<span id="due-count">0</span>)</button>
+    <button class="tab-btn" onclick="switchTab('deck', this)">🗂️ 單字庫</button>
+  </div>
+  <div class="header-actions">
+    <select id="target-lang" onchange="saveSettings()">
+      <option value="en-US">🇺🇸 英文 (English)</option>
+      <option value="de-DE">🇩🇪 德文 (Deutsch)</option>
+      <option value="ja-JP">🇯🇵 日文 (日本語)</option>
+    </select>
+    <button class="purple" onclick="exportToObsidian()">🟣 匯出至 Obsidian</button>
+    <button onclick="openSettings()">⚙️ 設定</button>
+  </div>
+</header>
+
+<main>
+  <!-- 1. 沉浸閱讀與反白查字 -->
+  <section id="view-reader" class="view active">
+    <div class="col-left">
+      <div class="row" style="justify-content: space-between;">
+        <span style="font-size:13px; color:var(--muted);">貼上外文文章後，用滑鼠<strong>反白任何單字或片語</strong>即可解析：</span>
+        <button onclick="toggleEditArticle()">✏️ 貼上/編輯文章</button>
+      </div>
+      <textarea id="article-input" style="display:none; height:180px;" placeholder="在這裡貼上你想閱讀的英文、德文文章或歌詞..."></textarea>
+      <div id="reader-display" class="reader-box" onmouseup="handleSelection()"></div>
+    </div>
+    <div class="col-right">
+      <div class="row" style="justify-content: space-between;">
+        <span class="badge">即時 AI 語境解析</span>
+        <button onclick="speakText(currentWord)">🔊 朗讀</button>
+      </div>
+      <h3 id="lookup-word" style="font-size:20px; color:var(--primary);">請在左側反白選取單字</h3>
+      <p id="lookup-context" style="font-size:12px; color:var(--muted); font-style:italic;"></p>
+      <div id="lookup-result" class="card-box" style="font-size:14px; line-height:1.6;">
+        反白文字後，這裡會自動顯示詞性、該語境下的精準中文解釋與道地例句。
+      </div>
+      <div class="row">
+        <button class="primary" style="flex:1;" onclick="addCurrentLookupToDeck()">＋ 加入 Anki 記憶庫</button>
+        <button onclick="sendSingleNoteToObsidian()">📝 單筆存 Obsidian</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. AI 情境口說/寫作教練 -->
+  <section id="view-coach" class="view">
+    <div class="col-left">
+      <div class="row">
+        <input id="chat-scenario" style="flex:1;" value="日常咖啡廳點餐與閒聊" placeholder="輸入練習情境（例：商務會議、海關問答、租屋溝通）" />
+        <button onclick="clearChat()">🗑️ 清空對話</button>
+      </div>
+      <div id="chat-history" class="chat-history">
+        <div class="msg ai">嗨！設定好上方的練習情境後，直接用目標語言輸入你想說的話，我會用自然母語回應你，並同時幫你抓出文法盲點與更道地的講法。</div>
+      </div>
+      <div class="row">
+        <input id="chat-input" style="flex:1;" placeholder="輸入外文句子進行練習（按 Enter 送出）..." onkeydown="if(event.key==='Enter') sendChat()" />
+        <button class="primary" onclick="sendChat()">發送</button>
+      </div>
+    </div>
+    <div class="col-right">
+      <span class="badge">本回合學習重點（可一鍵入庫）</span>
+      <div id="coach-notes" style="display:flex; flex-direction:column; gap:8px; font-size:13px;">
+        <p style="color:var(--muted);">對話中 AI 幫你修正的片語與道地句型會出現在這裡，方便你一鍵收錄進 Anki 複習。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Anki 間隔重複記憶表 -->
+  <section id="view-anki" class="view">
+    <div class="anki-container">
+      <div class="row" style="justify-content: space-between;">
+        <div class="row">
+          <span class="badge">SM-2 遺忘曲線演算法</span>
+          <label style="font-size:13px; color:var(--muted); display:flex; align-items:center; gap:4px;">
+            <input type="checkbox" id="dictation-mode" onchange="renderAnkiCard()" /> 🎧 聽寫模式（隱藏正面文字）
+          </label>
+        </div>
+        <span id="anki-progress" style="font-size:13px; color:var(--muted);">今日待複習：0 張</span>
+      </div>
+
+      <div id="anki-card-area" class="flashcard">
+        <p style="color:var(--muted);">🎉 太棒了！今天的複習進度已全部完成。</p>
+      </div>
+
+      <div id="anki-show-btn-wrap" style="display:none; text-align:center;">
+        <button class="primary" style="width:100%; padding:12px;" onclick="revealAnkiAnswer()">顯示答案與解析（空白鍵）</button>
+      </div>
+
+      <div id="anki-rating-btns" class="anki-controls" style="display:none;">
+        <button class="btn-again" onclick="rateCard(1)">重來<br><small>1 分鐘內</small></button>
+        <button class="btn-hard" onclick="rateCard(2)">困難<br><small>12 小時</small></button>
+        <button class="btn-good" onclick="rateCard(3)">良好<br><small id="lbl-good">1 天</small></button>
+        <button class="btn-easy" onclick="rateCard(4)">簡單<br><small id="lbl-easy">4 天</small></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 單字庫管理與 Obsidian 匯入 -->
+  <section id="view-deck" class="view">
+    <div style="width:100%; max-width:900px; margin:0 auto; display:flex; flex-direction:column; gap:12px;">
+      <div class="row" style="justify-content: space-between;">
+        <h3>我的記憶卡片庫（共 <span id="total-count">0</span> 張）</h3>
+        <div class="row">
+          <button onclick="openImportModal()">📥 從 Obsidian 匯入 Markdown</button>
+          <button class="primary" onclick="openAddCardModal()">＋ 手動新增單字</button>
+        </div>
+      </div>
+      <div class="card-box" style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>單字 / 片語</th>
+              <th>中文釋義與例句</th>
+              <th>下次複習日</th>
+              <th>熟練度</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="deck-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- 設定 Modal -->
+<div id="settings-modal" class="modal-backdrop">
+  <div class="modal">
+    <h3>⚙️ 系統與 Obsidian 連動設定</h3>
+    <label style="font-size:13px;">Gemini API Key（僅儲存在你本機瀏覽器，用於反白查字與 AI 教練）：</label>
+    <input id="api-key-input" type="password" placeholder="貼上你的 AIzaSy... 金鑰" />
+    <label style="font-size:13px;">Obsidian 保管庫名稱（Vault Name，用於一鍵直寫筆記）：</label>
+    <input id="vault-name-input" placeholder="例如：MyVault（留空則改用一鍵複製 Markdown）" />
+    <div class="row" style="justify-content:flex-end; margin-top:8px;">
+      <button onclick="closeModals()">取消</button>
+      <button class="primary" onclick="saveSettingsModal()">儲存設定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 匯入 Markdown Modal -->
+<div id="import-modal" class="modal-backdrop">
+  <div class="modal">
+    <h3>📥 從 Obsidian 匯入單字筆記</h3>
+    <p style="font-size:12px; color:var(--muted);">支援格式：每行一筆，使用 <code>單字 :: 中文解釋 :: 例句(選填)</code> 分隔</p>
+    <textarea id="import-textarea" rows="8" placeholder="serendipity :: 意外發現珍奇事物的運氣 :: Finding this cafe was pure serendipity.&#10;take a rain check :: 下次再約 :: Can I take a rain check on dinner tonight?"></textarea>
+    <div class="row" style="justify-content:flex-end;">
+      <button onclick="closeModals()">取消</button>
+      <button class="primary" onclick="importMarkdown()">確認匯入排程</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // --- 狀態與預設資料 ---
+  const STORAGE_KEY = 'linguavault_cards_v1';
+  const SETTINGS_KEY = 'linguavault_settings_v1';
+
+  let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {
+    apiKey: '',
+    vaultName: '',
+    lang: 'en-US',
+    article: "Language learning becomes effortless when you combine immersive reading with spaced repetition. Highlight any unfamiliar phrase in this text—such as 'take a rain check' or 'serendipity'—to inspect its contextual meaning and add it straight into your Anki schedule."
+  };
+
+  let cards = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [
+    {
+      id: Date.now(),
+      word: "serendipity",
+      meaning: "n. 意外發現珍奇事物的運氣；機緣巧合",
+      example: "Finding that quiet bookstore in the alley was pure serendipity.",
+      interval: 0,
+      ease: 2.5,
+      reps: 0,
+      due: Date.now()
+    }
+  ];
+
+  let currentWord = '';
+  let currentContext = '';
+  let currentLookupResult = '';
+  let dueCards = [];
+  let currentAnkiCard = null;
+  let sessionLog = [];
+
+  // --- 初始化 ---
+  function init() {
+    document.getElementById('target-lang').value = settings.lang;
+    document.getElementById('article-input').value = settings.article;
+    document.getElementById('reader-display').textContent = settings.article;
+    updateCounts();
+    renderDeck();
+    refreshAnkiQueue();
+  }
+
+  function saveAll() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    updateCounts();
+  }
+
+  function updateCounts() {
+    const now = Date.now();
+    dueCards = cards.filter(c => c.due <= now);
+    document.getElementById('due-count').textContent = dueCards.length;
+    document.getElementById('total-count').textContent = cards.length;
+  }
+
+  // --- 分頁切換 ---
+  function switchTab(tabId, btn) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('view-' + tabId).classList.add('active');
+    btn.classList.add('active');
+    if (tabId === 'anki') refreshAnkiQueue();
+    if (tabId === 'deck') renderDeck();
+  }
+
+  // --- 語音朗讀 (TTS) ---
+  function speakText(text) {
+    if (!text) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = settings.lang;
+    u.rate = 0.95;
+    window.speechSynthesis.speak(u);
+  }
+
+  // --- 1. 沉浸閱讀與反白查字 ---
+  function toggleEditArticle() {
+    const ta = document.getElementById('article-input');
+    const disp = document.getElementById('reader-display');
+    if (ta.style.display === 'none') {
+      ta.style.display = 'block';
+      disp.style.display = 'none';
+    } else {
+      settings.article = ta.value;
+      disp.textContent = ta.value;
+      ta.style.display = 'none';
+      disp.style.display = 'block';
+      saveAll();
+    }
+  }
+
+  async function handleSelection() {
+    const sel = window.getSelection();
+    const text = sel.toString().trim();
+    if (!text || text.length > 120) return;
+
+    currentWord = text;
+    const fullText = document.getElementById('reader-display').textContent;
+    const idx = fullText.indexOf(text);
+    currentContext = fullText.substring(Math.max(0, idx - 60), Math.min(fullText.length, idx + text.length + 60)).replace(/\n/g, ' ');
+
+    document.getElementById('lookup-word').textContent = currentWord;
+    document.getElementById('lookup-context').textContent = `語境：「...${currentContext}...」`;
+    speakText(currentWord);
+
+    const resBox = document.getElementById('lookup-result');
+    if (!settings.apiKey) {
+      currentLookupResult = `（尚未設定 Gemini API Key，請點右上角「⚙️ 設定」填入免費金鑰即可自動 AI 解析，或直接手動編輯加入記憶庫）`;
+      resBox.textContent = currentLookupResult;
+      return;
+    }
+
+    resBox.textContent = '⏳ AI 正在解析語境與用法...';
+    const prompt = `你是一位專業語言家教。請針對目標語言（${settings.lang}）中的字詞或片語「${currentWord}」，結合以下上下文語境進行精簡解析：
+上下文：「${currentContext}」
+請用繁體中文按以下格式回覆（總字數120字內）：
+1. 【詞性與語境釋義】：
+2. 【道地例句與翻譯】：`;
+
+    const aiReply = await callGemini(prompt);
+    currentLookupResult = aiReply;
+    resBox.innerHTML = aiReply.replace(/\n/g, '<br>');
+  }
+
+  function addCurrentLookupToDeck() {
+    if (!currentWord) return alert('請先在左側反白選取單字！');
+    cards.unshift({
+      id: Date.now(),
+      word: currentWord,
+      meaning: currentLookupResult || '待補充釋義',
+      example: currentContext,
+      interval: 0,
+      ease: 2.5,
+      reps: 0,
+      due: Date.now()
+    });
+    sessionLog.push(`- **${currentWord}** :: ${currentLookupResult.replace(/\n/g, ' ')}`);
+    saveAll();
+    alert(`已將「${currentWord}」加入 Anki 複習排程！`);
+  }
+
+  // --- 2. AI 情境教練 ---
+  async function sendChat() {
+    const input = document.getElementById('chat-input');
+    const userText = input.value.trim();
+    if (!userText) return;
+    if (!settings.apiKey) return alert('請先點右上角「⚙️ 設定」填入 Gemini API Key！');
+
+    appendMsg('user', userText);
+    input.value = '';
+    const scenario = document.getElementById('chat-scenario').value;
+
+    const prompt = `你現在是「${scenario}」場景中的母語對話夥伴兼語言教練（目標語言：${settings.lang}）。
+使用者剛才說：「${userText}」
+請嚴格以 JSON 格式回覆，不要包含 markdown 標記，欄位如下：
+{
+  "reply": "用目標語言自然接續對話（1-2句）",
+  "correction": "用繁體中文點評使用者的句子：若有文法錯誤或不自然處請指出並給出更道地改寫；若完全正確請給予肯定並補充一個進階替換詞",
+  "keyPhrase": "從你的改寫或回覆中挑出1個最值得背的片語（外文）",
+  "keyMeaning": "該片語的繁體中文解釋"
+}`;
+
+    const raw = await callGemini(prompt);
+    try {
+      const cleaned = raw.replace(/```json|```/g, '').trim();
+      const data = JSON.parse(cleaned);
+      appendMsg('ai', `<div>${data.reply} <button style="padding:2px 6px; font-size:11px;" onclick="speakText(\`${data.reply.replace(/"/g, "'")}\`)">🔊</button></div><div class="feedback-box">💡 <strong>教練點評：</strong>${data.correction}</div>`);
+      speakText(data.reply);
+
+      if (data.keyPhrase) {
+        const noteBox = document.getElementById('coach-notes');
+        const item = document.createElement('div');
+        item.className = 'card-box';
+        item.innerHTML = `<div style="font-weight:700; color:var(--primary);">${data.keyPhrase}</div>
+          <div style="margin:4px 0;">${data.keyMeaning}</div>
+          <button style="font-size:12px;" onclick="quickAddCard('${data.keyPhrase.replace(/'/g, "\\'")}', '${data.keyMeaning.replace(/'/g, "\\'")}', '${data.reply.replace(/'/g, "\\'")}')">＋ 收錄至記憶庫</button>`;
+        noteBox.prepend(item);
+        sessionLog.push(`- **${data.keyPhrase}** :: ${data.keyMeaning}（對話練習）`);
+      }
+    } catch (e) {
+      appendMsg('ai', raw);
+    }
+  }
+
+  function appendMsg(role, html) {
+    const box = document.getElementById('chat-history');
+    const div = document.createElement('div');
+    div.className = 'msg ' + role;
+    div.innerHTML = html;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function clearChat() {
+    document.getElementById('chat-history').innerHTML = '';
+  }
+
+  function quickAddCard(word, meaning, example) {
+    cards.unshift({ id: Date.now(), word, meaning, example, interval: 0, ease: 2.5, reps: 0, due: Date.now() });
+    saveAll();
+    alert(`已收錄「${word}」！`);
+  }
+
+  // --- 3. Anki SM-2 間隔重複演算法 ---
+  function refreshAnkiQueue() {
+    updateCounts();
+    document.getElementById('anki-progress').textContent = `今日待複習：${dueCards.length} 張`;
+    if (dueCards.length === 0) {
+      currentAnkiCard = null;
+      document.getElementById('anki-card-area').innerHTML = `<p style="color:var(--muted);">🎉 太棒了！今天的複習進度已全部完成。你可以去閱讀文章或與 AI 教練對話來新增卡片。</p>`;
+      document.getElementById('anki-show-btn-wrap').style.display = 'none';
+      document.getElementById('anki-rating-btns').style.display = 'none';
+      return;
+    }
+    currentAnkiCard = dueCards[0];
+    renderAnkiCard();
+  }
+
+  function renderAnkiCard() {
+    if (!currentAnkiCard) return;
+    const isDictation = document.getElementById('dictation-mode').checked;
+    const area = document.getElementById('anki-card-area');
+    
+    if (isDictation) {
+      area.innerHTML = `<button class="primary" onclick="speakText('${currentAnkiCard.word.replace(/'/g, "\\'")}')">🔊 點擊聆聽發音（聽寫模式）</button>
+        <input id="dictation-input" placeholder="輸入你聽到的單字或片語..." style="width:80%; text-align:center;" />`;
+      speakText(currentAnkiCard.word);
+    } else {
+      area.innerHTML = `<h2>${currentAnkiCard.word}</h2>
+        <button onclick="speakText('${currentAnkiCard.word.replace(/'/g, "\\'")}')">🔊 朗讀發音</button>`;
+    }
+
+    document.getElementById('anki-show-btn-wrap').style.display = 'block';
+    document.getElementById('anki-rating-btns').style.display = 'none';
+  }
+
+  function revealAnkiAnswer() {
+    if (!currentAnkiCard) return;
+    const area = document.getElementById('anki-card-area');
+    area.innerHTML = `<h2>${currentAnkiCard.word}</h2>
+      <div style="font-size:16px; color:#e2e8f0; max-width:560px;">${currentAnkiCard.meaning.replace(/\n/g, '<br>')}</div>
+      <p style="font-size:13px; color:var(--muted); font-style:italic; max-width:560px;">"${currentAnkiCard.example || ''}"</p>
+      <button onclick="speakText('${(currentAnkiCard.example || currentAnkiCard.word).replace(/'/g, "\\'")}')">🔊 朗讀例句</button>`;
+
+    const nextGood = currentAnkiCard.reps === 0 ? 1 : Math.max(1, Math.round(currentAnkiCard.interval * currentAnkiCard.ease));
+    const nextEasy = Math.max(4, Math.round(nextGood * 1.3));
+    document.getElementById('lbl-good').textContent = `${nextGood} 天`;
+    document.getElementById('lbl-easy').textContent = `${nextEasy} 天`;
+
+    document.getElementById('anki-show-btn-wrap').style.display = 'none';
+    document.getElementById('anki-rating-btns').style.display = 'grid';
+  }
+
+  function rateCard(quality) {
+    // SM-2 簡化實作：1=重來, 2=困難, 3=良好, 4=簡單
+    let c = currentAnkiCard;
+    if (quality === 1) {
+      c.reps = 0;
+      c.interval = 0;
+      c.due = Date.now() + 60 * 1000; // 1分鐘後再出現
+    } else if (quality === 2) {
+      c.interval = Math.max(0.5, c.interval * 0.8);
+      c.ease = Math.max(1.3, c.ease - 0.15);
+      c.due = Date.now() + 12 * 3600 * 1000; // 12小時後
+    } else if (quality === 3) {
+      c.interval = c.reps === 0 ? 1 : (c.reps === 1 ? 3 : Math.round(c.interval * c.ease));
+      c.reps += 1;
+      c.due = Date.now() + c.interval * 86400 * 1000;
+    } else if (quality === 4) {
+      c.interval = c.reps === 0 ? 4 : Math.round(c.interval * c.ease * 1.3);
+      c.reps += 1;
+      c.ease += 0.15;
+      c.due = Date.now() + c.interval * 86400 * 1000;
+    }
+    saveAll();
+    refreshAnkiQueue();
+  }
+
+  // --- 4. 單字庫與 Obsidian 聯動 ---
+  function renderDeck() {
+    const tbody = document.getElementById('deck-tbody');
+    tbody.innerHTML = cards.map(c => {
+      const dateStr = new Date(c.due).toLocaleDateString();
+      return `<tr>
+        <td><strong>${c.word}</strong> <button style="padding:2px 6px; font-size:11px;" onclick="speakText('${c.word.replace(/'/g, "\\'")}')">🔊</button></td>
+        <td>${c.meaning.substring(0, 60)}...</td>
+        <td>${dateStr}</td>
+        <td>已複習 ${c.reps} 次</td>
+        <td><button style="color:var(--danger);" onclick="deleteCard(${c.id})">刪除</button></td>
+      </tr>`;
+    }).join('');
+  }
+
+  function deleteCard(id) {
+    cards = cards.filter(c => c.id !== id);
+    saveAll();
+    renderDeck();
+  }
+
+  function exportToObsidian() {
+    const today = new Date().toISOString().split('T')[0];
+    const items = sessionLog.length > 0 ? sessionLog.join('\n') : cards.slice(0, 10).map(c => `- **${c.word}** :: ${c.meaning.replace(/\n/g, ' ')}`).join('\n');
+    const mdContent = `---\ntags: [language-learning, flashcards]\ndate: ${today}\n---\n\n# 語言學習筆記 (${today})\n\n## 新增單字與片語（Spaced Repetition）\n${items}\n`;
+
+    if (settings.vaultName) {
+      const uri = `obsidian://new?vault=${encodeURIComponent(settings.vaultName)}&file=${encodeURIComponent('語言學習/' + today)}&content=${encodeURIComponent(mdContent)}`;
+      window.location.href = uri;
+    } else {
+      navigator.clipboard.writeText(mdContent);
+      alert('已將今日學習戰果（含 Obsidian Spaced Repetition 語法）複製到剪貼簿！直接貼進 Obsidian 即可。');
+    }
+  }
+
+  function sendSingleNoteToObsidian() {
+    if (!currentWord) return;
+    const md = `## ${currentWord}\n- **語境**：${currentContext}\n- **解析**：\n${currentLookupResult}\n\n${currentWord} :: ${currentLookupResult.replace(/\n/g, ' ')}`;
+    if (settings.vaultName) {
+      window.location.href = `obsidian://new?vault=${encodeURIComponent(settings.vaultName)}&file=${encodeURIComponent('單字庫/' + currentWord)}&content=${encodeURIComponent(md)}`;
+    } else {
+      navigator.clipboard.writeText(md);
+      alert(`已複製「${currentWord}」的 Markdown 筆記！`);
+    }
+  }
+
+  function importMarkdown() {
+    const lines = document.getElementById('import-textarea').value.split('\n');
+    let count = 0;
+    lines.forEach(line => {
+      if (line.includes('::')) {
+        const parts = line.split('::').map(s => s.replace(/^[-*]\s*/, '').trim());
+        if (parts[0] && parts[1]) {
+          cards.unshift({
+            id: Date.now() + Math.random(),
+            word: parts[0],
+            meaning: parts[1],
+            example: parts[2] || '',
+            interval: 0, ease: 2.5, reps: 0, due: Date.now()
+          });
+          count++;
+        }
+      }
+    });
+    saveAll();
+    closeModals();
+    renderDeck();
+    alert(`成功匯入 ${count} 張單字卡！`);
+  }
+
+  // --- Gemini API 呼叫 ---
+  async function callGemini(prompt) {
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${settings.apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+      });
+      const data = await res.json();
+      return data.candidates?.[0]?.content?.parts?.[0]?.text || 'API 回傳格式異常，請檢查金鑰。';
+    } catch (err) {
+      return '連線失敗，請確認網路或 API Key 是否正確。';
+    }
+  }
+
+  // --- Modal 控制 ---
+  function openSettings() {
+    document.getElementById('api-key-input').value = settings.apiKey;
+    document.getElementById('vault-name-input').value = settings.vaultName;
+    document.getElementById('settings-modal').classList.add('open');
+  }
+  function saveSettingsModal() {
+    settings.apiKey = document.getElementById('api-key-input').value.trim();
+    settings.vaultName = document.getElementById('vault-name-input').value.trim();
+    settings.lang = document.getElementById('target-lang').value;
+    saveAll();
+    closeModals();
+  }
+  function saveSettings() {
+    settings.lang = document.getElementById('target-lang').value;
+    saveAll();
+  }
+  function openImportModal() { document.getElementById('import-modal').classList.add('open'); }
+  function openAddCardModal() {
+    const w = prompt('輸入外文單字或片語：');
+    if (!w) return;
+    const m = prompt('輸入中文釋義：');
+    const e = prompt('輸入例句（可留空）：');
+    quickAddCard(w, m || '', e || '');
+    renderDeck();
+  }
+  function closeModals() { document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open')); }
+
+  init();
+</script>
+</body>
+</html>
